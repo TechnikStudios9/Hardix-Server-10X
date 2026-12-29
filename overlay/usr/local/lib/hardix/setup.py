@@ -237,18 +237,16 @@ class Setup(Gtk.Window):
 
     def page_account(self):
         host = Gtk.Entry(text=self.answers.get('hostname', 'hardix'))
-        user = Gtk.Entry(text=self.answers.get('username', ''))
+        user = Gtk.Entry(text=self.answers.get('username', 'admin'))
         pw1 = Gtk.Entry(visibility=False)
         pw2 = Gtk.Entry(visibility=False)
         key = Gtk.Entry(text=self.answers.get('sshkey', ''), placeholder_text='ssh-ed25519 AAAA... (optional)')
 
         def next_():
-            h, u, p, k = computer_name(host.get_text()), user.get_text(), pw1.get_text(), key.get_text().strip()
+            h, u, p, k = computer_name(host.get_text()), user_name(user.get_text()), pw1.get_text(), key.get_text().strip()
             taken = {x.pw_name for x in pwd.getpwall()} | {x.gr_name for x in grp.getgrall()}
             error = None
-            if not re.fullmatch(r'[a-z][a-z0-9_-]{0,31}', u):
-                error = 'User name: start with a lowercase letter; then letters, digits, - or _.'
-            elif u in taken:
+            if u in taken:
                 error = 'That user name is reserved. Choose another.'
             elif len(p) < 8:
                 error = 'The password needs at least 8 characters.'
@@ -320,6 +318,12 @@ def computer_name(text):
     """Turn whatever was typed into a valid host name: 'My Server_1!' becomes 'my-server-1'."""
     name = re.sub(r'[^a-z0-9]+', '-', text.lower().replace("'", '')).strip('-')
     return name[:63].rstrip('-') or 'hardix'
+
+
+def user_name(text):
+    """Make what was typed into a valid login: 'Jane Doe' becomes 'janedoe'."""
+    name = re.sub(r'[^a-z0-9_-]', '', text.lower())
+    return re.sub(r'^[^a-z]+', '', name)[:32] or 'admin'
 
 
 def valid_key(key):
