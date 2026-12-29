@@ -30,5 +30,5 @@ jobs:
           sha256sum hardix-server-10x-english.iso > SHA256SUMS.txt
           gh release create "build-$GITHUB_RUN_NUMBER" hardix-server-10x-english.iso SHA256SUMS.txt \
             --target "$GITHUB_SHA" \
-            --title "Hardix Server 10X (build $GITHUB_RUN_NUMBER)" \
-            --notes "English installer ISO, UEFI only. Built automatically; not install-tested by this workflow."
+            --title "Hardix Server 10, 10S and 10X (build $GITHUB_RUN_NUMBER)" \
+            --notes "Free editions, chosen during Setup: Hardix Server 10, 10S and 10X. English installer ISO, UEFI only. Built automatically; not install-tested by this workflow."
