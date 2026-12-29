@@ -5,13 +5,24 @@
 <p align="center"><strong>A server system with a desktop, a guided setup and a Server Manager. Free, with no product key.</strong></p>
 
 <p align="center">
-  <a href="https://github.com/TechnikStudios9/Hardix-Server-10X/releases/latest/download/hardix-server-10x-english.iso"><strong>⬇ Download the ISO</strong></a> ·
+  <a href="https://github.com/TechnikStudios9/Hardix-Server-10X/releases/latest/download/hardix-server-10x-english.iso"><strong>⬇ English ISO (smaller)</strong></a> ·
+  <a href="https://github.com/TechnikStudios9/Hardix-Server-10X/releases/latest/download/hardix-server-10x-full.iso"><strong>⬇ Full ISO</strong></a> ·
   <a href="https://technikstudios9.github.io/Hardix-Server-10X/">Website</a> ·
   <a href="https://github.com/TechnikStudios9/Hardix-Server-10X/releases">All releases</a>
 </p>
 
+## Which download?
+| | English ISO | Full ISO |
+|---|---|---|
+| Sound, TV tuner, webcam, Wi-Fi and Bluetooth drivers | Removed | Included |
+| Other translations and manual pages | Removed | Included |
+| Size | Smaller | Larger |
+
+Setup's own screens are in English on both. The full ISO has the Wi-Fi and Bluetooth **drivers** only, not the
+software or device firmware needed to connect, so use a wired (or virtual wired) network.
+
 ## Editions
-All free, all on the same ISO. Setup asks which one you want.
+All free, on both ISOs. Setup asks which one you want.
 
 | Server role | 10 | 10S | 10X |
 |---|:-:|:-:|:-:|
@@ -73,6 +84,6 @@ Not provided: Group Policy editing on the server, Exchange, SharePoint, failover
 
 ## Limits
 - English only. Secure Boot and legacy BIOS are not supported.
-- No Wi-Fi, Bluetooth, sound, TV tuner or webcam drivers. Networking is wired (or a virtual wired adapter).
+- The English ISO has no Wi-Fi, Bluetooth, sound, TV tuner or webcam drivers. Networking is wired (or a virtual wired adapter).
 - The downloaded ISO uses the Ubuntu `virtual` kernel, meant for virtual machines.
 - Tested in QEMU only.

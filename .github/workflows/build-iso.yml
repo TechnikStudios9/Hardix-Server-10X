@@ -18,17 +18,22 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y debootstrap ubuntu-keyring squashfs-tools xorriso mtools dosfstools grub-efi-amd64-bin grub-common
-      - name: Build
+      - name: Build full ISO
+        run: |
+          sudo FULL=1 ./build.sh
+          sudo mv out/hardix-server-10x-full.iso "$RUNNER_TEMP/"   # the next build clears out/
+      - name: Build English ISO
         run: |
           sudo ./build.sh
-          sudo chown "$USER" out   # the build runs as root; the next step writes here
+          sudo chown "$USER" out   # the build runs as root; the next steps write here
+          sudo mv "$RUNNER_TEMP/hardix-server-10x-full.iso" out/
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd out
-          sha256sum hardix-server-10x-english.iso > SHA256SUMS.txt
-          gh release create "build-$GITHUB_RUN_NUMBER" hardix-server-10x-english.iso SHA256SUMS.txt \
+          sha256sum *.iso > SHA256SUMS.txt
+          gh release create "build-$GITHUB_RUN_NUMBER" *.iso SHA256SUMS.txt \
             --target "$GITHUB_SHA" \
             --title "Hardix Server 10, 10S and 10X (build $GITHUB_RUN_NUMBER)" \
-            --notes "Free editions, chosen during Setup: Hardix Server 10, 10S and 10X. English installer ISO, UEFI only. Built automatically; not install-tested by this workflow."
+            --notes "Free editions, chosen during Setup: 10, 10S and 10X. Two downloads: english (smaller) and full (all drivers, languages and manuals). UEFI only. Built automatically; not install-tested by this workflow."

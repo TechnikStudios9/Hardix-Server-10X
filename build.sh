@@ -1,12 +1,20 @@
 #!/bin/bash
 # Build the Hardix installer ISO (UEFI). Run as root on Ubuntu/Debian.
 # Usage: ./build.sh            (KERNEL=generic for physical hardware)
+#        FULL=1 ./build.sh     (keep all drivers, languages and manuals)
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
 
 SUITE=resolute
 MIRROR=${MIRROR:-http://archive.ubuntu.com/ubuntu}
 KERNEL=${KERNEL:-virtual}
+FULL=${FULL:-0}
+if [ "$FULL" = 1 ]; then
+  ISO=hardix-server-10x-full.iso; VOLID=HARDIX_10X_FULL; LABEL=Full; GRUB_OPTS=()
+else
+  ISO=hardix-server-10x-english.iso; VOLID=HARDIX_10X_EN; LABEL=English
+  GRUB_OPTS=(--locales="" --themes="" --fonts="")
+fi
 [ "$(id -u)" = 0 ] || { echo "run as root" >&2; exit 1; }
 OUT=$PWD/out; R=$OUT/rootfs
 cleanup() { for m in dev/pts dev proc sys; do mountpoint -q "$R/$m" && umount -l "$R/$m"; done; true; }
@@ -27,6 +35,7 @@ deb http://security.ubuntu.com/ubuntu $SUITE-security main universe
 L
 printf '#!/bin/sh\nexit 101\n' > "$R/usr/sbin/policy-rc.d"; chmod +x "$R/usr/sbin/policy-rc.d"
 mkdir -p "$R/etc/initramfs-tools/conf.d"; echo COMPRESS=xz > "$R/etc/initramfs-tools/conf.d/hardix-compress"
+if [ "$FULL" != 1 ]; then
 # English ISO: no other translations, now or in packages installed later
 cat > "$R/etc/dpkg/dpkg.cfg.d/hardix-english" <<L
 path-exclude=/usr/share/locale/*
@@ -37,6 +46,7 @@ path-include=/usr/share/man/man[1-9]*
 L
 find "$R/usr/share/locale" -mindepth 1 -maxdepth 1 -type d ! -name 'en*' -exec rm -rf {} +
 find "$R/usr/share/man" -mindepth 1 -maxdepth 1 ! -name 'man[1-9]*' -exec rm -rf {} +
+fi
 chroot "$R" apt-get update
 chroot "$R" env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
   $(grep -v '^#' packages.list) "linux-image-$KERNEL"
@@ -75,6 +85,7 @@ L
 chroot "$R" systemctl enable hardix-hostkeys
 chroot "$R" apt-get clean
 mkdir -p "$R/boot/efi"
+if [ "$FULL" != 1 ]; then
 # No TV tuner, capture card or webcam drivers. Shared video code (v4l2-core, common, cec, rc, mc, ...)
 # and the tea575x helper stay, because touchpad, graphics and sound drivers depend on them.
 for m in "$R"/usr/lib/modules/*; do
@@ -100,6 +111,7 @@ find "$R/usr/share/doc" -type f ! -name 'copyright*' -delete
 find "$R" -xdev -type d -name __pycache__ -prune -exec rm -rf {} +
 find "$R/var/log" -type f -delete
 rm -f "$R"/var/cache/debconf/*-old "$R"/var/lib/dpkg/*-old
+fi
 rm -rf "$R"/var/lib/apt/lists/* "$R"/var/cache/apt/*.bin
 install -d "$R/var/lib/apt/lists/partial"
 cleanup
@@ -114,11 +126,11 @@ serial --unit=0 --speed=115200
 terminal_input serial console
 terminal_output serial console
 set timeout=3
-menuentry "Hardix Server 10X Setup (English)" {
+menuentry "Hardix Server Setup ($LABEL)" {
   linux /live/vmlinuz boot=live components quiet console=tty0 console=ttyS0,115200
   initrd /live/initrd.img
 }
 L
-grub-mkrescue -o "$OUT/hardix-server-10x-english.iso" --locales="" --themes="" --fonts="" "$I" -- -volid HARDIX_10X_EN
+grub-mkrescue -o "$OUT/$ISO" "${GRUB_OPTS[@]}" "$I" -- -volid "$VOLID"
 rm -rf "$I"
-echo "Built $OUT/hardix-server-10x-english.iso"
+echo "Built $OUT/$ISO"
