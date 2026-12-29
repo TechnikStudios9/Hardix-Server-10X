@@ -88,6 +88,7 @@ try:
 
     wait_page('language'); time.sleep(45); shot('1-language'); keys('alt', 'n')
     wait_page('install-now'); shot('2-install-now'); keys('alt', 'i')
+    wait_page('edition'); shot('2b-edition'); keys('alt', 'n')
     wait_page('license'); shot('3-license'); keys('alt', 'a'); keys('alt', 'n')
     wait_page('disk'); shot('4-disk'); keys('alt', 'n')
     wait_page('account')

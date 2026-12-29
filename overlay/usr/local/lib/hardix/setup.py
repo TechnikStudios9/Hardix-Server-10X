@@ -9,14 +9,17 @@ HERE = '/usr/local/lib/hardix'
 KEYBOARDS = [('us', 'US'), ('gb', 'United Kingdom'), ('de', 'German'), ('fr', 'French'),
              ('es', 'Spanish'), ('latam', 'Latin American'), ('it', 'Italian'),
              ('pt', 'Portuguese'), ('br', 'Brazilian'), ('se', 'Swedish')]
-LICENSE = """Hardix Server 10X is assembled from free and open-source software, most of it from
+EDITIONS = [('10', 'Hardix Server 10', 'File, web and print server.'),
+            ('10S', 'Hardix Server 10S', 'Everything in 10, plus DNS, DHCP, remote desktop,\nweb management and update cache.'),
+            ('10X', 'Hardix Server 10X', 'Everything in 10S, plus Active Directory and virtual machines.')]
+LICENSE = """Hardix Server is assembled from free and open-source software, most of it from
 Ubuntu 26.04 LTS. Each component is covered by its own license, such as the GNU GPL,
 LGPL, MIT, BSD or Apache license. After installation, the full text for every package is
 in /usr/share/doc/<package>/copyright.
 
 No product key or activation is needed.
 
-Hardix Server 10X is provided as is, without warranty of any kind, to the extent the
+Hardix Server is provided as is, without warranty of any kind, to the extent the
 law allows. It is an independent project and is not endorsed or supported by Canonical.
 
 Back up anything important before you continue. Installing erases the whole disk
@@ -149,7 +152,7 @@ class Setup(Gtk.Window):
             subprocess.run(['setxkbmap', self.answers['keyboard']])
             self.page_install_now()
         self.page('language', 'Hardix Setup', [
-            label('Hardix Server 10X', 'brand'),
+            label('Hardix Server', 'brand'),
             self.form([('_Language:', lang), ('_Time zone:', zone), ('_Keyboard layout:', kb)]),
         ], [('_Next', next_, True)])
         zone.grab_focus()
@@ -160,12 +163,34 @@ class Setup(Gtk.Window):
         b.set_margin_top(100)
         for c in ('primary', 'big'):
             b.get_style_context().add_class(c)
-        b.connect('clicked', lambda *_: self.page_license())
-        brand = label('Hardix Server 10X', 'brand')
+        b.connect('clicked', lambda *_: self.page_edition())
+        brand = label('Hardix Server', 'brand')
         brand.set_halign(Gtk.Align.CENTER)
         brand.set_margin_top(60)
         self.page('install-now', None, [brand, b], [('_Back', self.page_language, False)])
         b.grab_focus()
+
+    def page_edition(self):
+        store = Gtk.ListBox()
+        for _, name, what in EDITIONS:
+            row = label('%s  (free)\n%s' % (name, what))
+            for side in ('top', 'bottom', 'start'):
+                getattr(row, 'set_margin_' + side)(10)
+            store.add(row)
+        keys = [e[0] for e in EDITIONS]
+        chosen = store.get_row_at_index(keys.index(self.answers.get('edition', '10X')))
+        store.select_row(chosen)
+
+        def next_():
+            row = store.get_selected_row()
+            if not row:
+                self.error.set_text('Choose an edition to continue.')
+                return
+            self.answers['edition'] = keys[row.get_index()]
+            self.page_license()
+        self.page('edition', 'Which edition do you want to install?', [store],
+                  [('_Back', self.page_install_now, False), ('_Next', next_, True)])
+        chosen.grab_focus()
 
     def page_license(self):
         view = Gtk.ScrolledWindow()
@@ -179,7 +204,7 @@ class Setup(Gtk.Window):
                 return
             self.page_disk()
         self.page('license', 'License terms', [view, agree],
-                  [('_Back', self.page_install_now, False), ('_Next', next_, True)])
+                  [('_Back', self.page_edition, False), ('_Next', next_, True)])
         agree.grab_focus()
 
     def page_disk(self):
@@ -251,7 +276,7 @@ class Setup(Gtk.Window):
         back = self.page_account
         self.page('confirm', 'Ready to install', [
             label('All data on %s will be permanently erased.' % self.answers['disk'], 'error'),
-            label('Computer name: %(hostname)s\nUser name: %(username)s\n'
+            label('Edition: Hardix Server %(edition)s\nComputer name: %(hostname)s\nUser name: %(username)s\n'
                   'Time zone: %(timezone)s\nKeyboard: %(keyboard)s' % self.answers),
         ], [('_Back', back, False), ('_Erase disk and install', self.page_progress, True)])
 
@@ -288,7 +313,7 @@ class Setup(Gtk.Window):
     def page_done(self):
         def restart():
             subprocess.run(['systemctl', 'reboot'])
-        self.page('done', 'Hardix Server 10X is installed', [
+        self.page('done', 'Hardix Server %s is installed' % self.answers['edition'], [
             label('Remove the installation media, then restart.')],
             [('_Restart now', restart, True)])
 

@@ -4,6 +4,15 @@
 GitHub builds a new one whenever the system files change.
 A server OS with an Xfce desktop, built from Ubuntu 26.04 LTS packages. x86-64, UEFI only.
 
+## Editions
+All free, all on the same ISO. Setup asks which one you want.
+
+| Edition | Server roles |
+|---|---|
+| Hardix Server 10 | File, web, print |
+| Hardix Server 10S | The above, plus DNS, DHCP, remote desktop, web management, update cache |
+| Hardix Server 10X | The above, plus Active Directory domain controller and virtual machines |
+
 ## Install
 1. Boot `hardix-server-10x-english.iso` (virtual machine: attach it as a CD, enable UEFI/EFI, 2 GB RAM or more, disk 8 GB or more).
 2. Follow Setup: language, time zone, keyboard, license, disk, account. No product key.

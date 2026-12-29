@@ -43,7 +43,7 @@ def ask(parent, title, fields):
 
 class Manager(Gtk.Window):
     def __init__(self):
-        super().__init__(title='Hardix Server Manager')
+        super().__init__(title='Hardix Server %s Manager' % roles.edition())
         self.set_default_size(760, 600)
         self.connect('destroy', Gtk.main_quit)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin=16)
@@ -65,7 +65,7 @@ class Manager(Gtk.Window):
         for child in self.grid.get_children():
             self.grid.remove(child)
         have = roles.installed()
-        for row, (role, (name, _, _)) in enumerate(roles.ROLES.items()):
+        for row, (role, (name, _, _)) in enumerate((r, v) for r, v in roles.ROLES.items() if r in roles.EDITIONS[roles.edition()]):
             self.grid.attach(Gtk.Label(label=name, xalign=0, hexpand=True), 0, row, 1, 1)
             self.grid.attach(Gtk.Label(label='Installed' if role in have else 'Not installed', xalign=0), 1, row, 1, 1)
             b = Gtk.Button(label='Remove' if role in have else 'Add')

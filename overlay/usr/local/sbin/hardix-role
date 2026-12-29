@@ -305,11 +305,27 @@ CONFLICTS = {'domain': {'files', 'dns'}, 'files': {'domain'}, 'dns': {'domain'},
              'dhcp': {'vm'}, 'vm': {'dhcp'}}
 
 
+BASIC = {'files', 'web', 'print'}
+EDITIONS = {'10': BASIC, '10S': BASIC | {'dns', 'dhcp', 'rdp', 'webadmin', 'updates'}, '10X': set(ROLES)}
+
+
+def edition():
+    try:
+        with open('/etc/hardix-edition') as f:
+            name = f.read().strip()
+    except FileNotFoundError:
+        return '10X'
+    return name if name in EDITIONS else '10X'
+
+
 def main():
     cmd = sys.argv[1] if len(sys.argv) > 1 else ''
     have = installed()
     if cmd == 'list':
+        print('Hardix Server', edition())
         for r, (name, _, _) in ROLES.items():
+            if r not in EDITIONS[edition()]:
+                continue
             print('%-9s %-9s %s' % (r, 'installed' if r in have else '-', name))
         return
     if cmd not in ('add', 'remove') or len(sys.argv) != 3 or sys.argv[2] not in ROLES:
@@ -318,6 +334,9 @@ def main():
         sys.exit('Run with sudo.')
     role = sys.argv[2]
     if cmd == 'add':
+        if role not in EDITIONS[edition()]:
+            sys.exit('%s is not part of Hardix Server %s. All editions are free: reinstall and choose another.'
+                     % (ROLES[role][0], edition()))
         clash = CONFLICTS.get(role, set()) & set(have)
         if clash:
             sys.exit('Remove %s first; it cannot share a server with this role.' % ', '.join(sorted(clash)))

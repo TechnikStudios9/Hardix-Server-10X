@@ -67,6 +67,17 @@ def main():
             ['blkid', '-s', 'UUID', '-o', 'value', dev], text=True).strip()
         write('/etc/fstab', 'UUID=%s / ext4 errors=remount-ro 0 1\nUUID=%s /boot/efi vfat umask=0077 0 1\n'
               % (uuid(root), uuid(esp)))
+        edition = a.get('edition', '10X')
+        if edition not in ('10', '10S', '10X'):
+            raise ValueError('bad edition')
+        write('/etc/hardix-edition', edition + '\n')
+        for path, old, new in (
+                ('/usr/lib/os-release', 'Hardix Server 10X', 'Hardix Server ' + edition),
+                ('/etc/issue', 'Hardix Server 10X', 'Hardix Server ' + edition),
+                ('/usr/share/backgrounds/hardix/wallpaper.svg', '>10X</tspan>', '>%s</tspan>' % edition)):
+            with open(T + path) as f:
+                text = f.read()
+            write(path, text.replace(old, new))
         h = a['hostname']
         write('/etc/hostname', h + '\n')
         write('/etc/hosts', '127.0.0.1 localhost\n127.0.1.1 %s\n::1 localhost ip6-localhost\n' % h)
