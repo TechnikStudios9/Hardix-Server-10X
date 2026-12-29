@@ -1,0 +1,4 @@
+#!/bin/sh
+xset s off -dpms
+xfwm4 --compositor=off &
+exec /usr/local/lib/hardix/setup.py

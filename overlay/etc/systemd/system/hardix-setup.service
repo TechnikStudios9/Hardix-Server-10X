@@ -1,0 +1,12 @@
+[Unit]
+Description=Hardix Setup
+ConditionKernelCommandLine=boot=live
+After=systemd-user-sessions.service
+
+[Service]
+ExecStart=/usr/bin/xinit /usr/local/lib/hardix/setup-session -- :0 vt7 -nolisten tcp
+Restart=on-failure
+StandardError=journal+console
+
+[Install]
+WantedBy=graphical.target

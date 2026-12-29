@@ -1,0 +1,338 @@
+#!/usr/bin/python3
+"""Add or remove Hardix server roles.
+  hardix-role list
+  hardix-role add ROLE      (options as JSON on stdin)
+  hardix-role remove ROLE   (keeps your data and settings files)"""
+import ipaddress, json, os, pwd, re, shutil, subprocess, sys
+
+STATE = '/var/lib/hardix/roles.json'
+
+
+def run(*cmd, **kw):
+    print('+', ' '.join(cmd), flush=True)
+    subprocess.run(cmd, check=True, **kw)
+
+
+def out(*cmd):
+    return subprocess.check_output(cmd, text=True)
+
+
+def write(path, text, mode=0o644):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    if path.startswith('/etc/') and '/nftables.d/' not in path and os.path.exists(path) and not os.path.exists(path + '.before-hardix'):
+        shutil.copy2(path, path + '.before-hardix')
+    with open(path, 'w') as f:
+        f.write(text)
+    os.chmod(path, mode)
+
+
+def apt(*packages):
+    env = dict(os.environ, DEBIAN_FRONTEND='noninteractive')
+    run('apt-get', 'update', '-q', env=env)
+    run('apt-get', 'install', '-y', '-q', '-o', 'Dpkg::Options::=--force-confold', *packages, env=env)
+
+
+def installed():
+    try:
+        with open(STATE) as f:
+            return json.load(f)
+    except FileNotFoundError:
+        return []
+
+
+def firewall(role, rules=(), forward=()):
+    for kind, lines in (('input', rules), ('forward', forward)):
+        path = '/etc/nftables.d/%s.%s' % (role, kind)
+        if lines:
+            write(path, '\n'.join(lines) + '\n')
+        elif os.path.exists(path):
+            os.remove(path)
+    run('nft', '-f', '/etc/nftables.conf')
+
+
+def enable(*services):
+    run('systemctl', 'enable', *services)
+    run('systemctl', 'restart', *services)
+
+
+def match(value, pattern, what):
+    if not isinstance(value, str) or not re.fullmatch(pattern, value):
+        sys.exit('Invalid %s: %r' % (what, value))
+    return value
+
+
+DOMAIN = r'(?=.{3,63}$)([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}'
+
+
+def ip(value, what):
+    try:
+        return str(ipaddress.IPv4Address(value))
+    except ValueError:
+        sys.exit('Invalid %s: %r' % (what, value))
+
+
+def primary_ip():
+    words = out('ip', '-4', 'route', 'get', '192.0.2.1').split()
+    return words[words.index('src') + 1]
+
+
+def password(value):
+    if not isinstance(value, str) or len(value) < 8 or '\n' in value:
+        sys.exit('The password needs at least 8 characters.')
+    return value
+
+
+# ---- roles: add_X(options)
+def add_files(o):
+    share = match(o.get('share', 'shared'), r'[A-Za-z0-9_-]{1,32}', 'share name')
+    user = match(o.get('user'), r'[a-z][a-z0-9_-]{0,31}', 'user name')
+    pw = password(o.get('password'))
+    try:
+        pwd.getpwnam(user)
+    except KeyError:
+        sys.exit('There is no user called %s.' % user)
+    apt('samba', 'smbclient')
+    run('groupadd', '-f', 'fileshare')
+    run('usermod', '-aG', 'fileshare', user)
+    path = '/srv/shares/' + share
+    os.makedirs(path, exist_ok=True)
+    shutil.chown(path, group='fileshare')
+    os.chmod(path, 0o2770)
+    write('/etc/samba/smb.conf', f"""[global]
+  server role = standalone server
+  map to guest = never
+  server min protocol = SMB2
+[{share}]
+  path = {path}
+  valid users = @fileshare
+  read only = no
+  create mask = 0660
+  directory mask = 2770
+""")
+    run('smbpasswd', '-s', '-a', user, input=(pw + '\n' + pw + '\n').encode())
+    enable('smbd')
+    firewall('files', ['tcp dport 445 accept'])
+
+
+def add_web(o):
+    apt('nginx')
+    write('/var/www/html/index.html', '<!doctype html><title>Hardix Server 10X</title>\n'
+          '<h1>Hardix Server 10X web server is running</h1>\n'
+          '<p>Put your site in /var/www/html.</p>\n')
+    enable('nginx')
+    firewall('web', ['tcp dport { 80, 443 } accept'])
+
+
+def add_dns(o):
+    domain = match(o.get('domain'), DOMAIN, 'domain')
+    address = ip(o.get('address') or primary_ip(), 'server address')
+    forwarder = ip(o.get('forwarder') or '1.1.1.1', 'forwarder')
+    host = os.uname().nodename.split('.')[0]
+    apt('bind9', 'bind9-dnsutils')
+    write('/etc/bind/named.conf.options', f"""options {{
+  directory "/var/cache/bind";
+  forwarders {{ {forwarder}; }};
+  allow-query {{ localnets; localhost; }};
+  allow-recursion {{ localnets; localhost; }};
+  dnssec-validation no;   # many routers and ISP forwarders break validation
+  listen-on-v6 {{ any; }};
+}};
+""")
+    write('/etc/bind/named.conf.local',
+          f'zone "{domain}" {{ type primary; file "/etc/bind/db.{domain}"; }};\n')
+    zone = '/etc/bind/db.' + domain
+    if not os.path.exists(zone):   # keep records you added by hand
+        write(zone, f"""$TTL 3600
+@ IN SOA {host}.{domain}. admin.{domain}. ( 1 3600 600 86400 300 )
+@ IN NS {host}.{domain}.
+{host} IN A {address}
+""")
+    run('named-checkconf', '-z')
+    enable('named')
+    firewall('dns', ['udp dport 53 accept', 'tcp dport 53 accept'])
+
+
+def add_dhcp(o):
+    iface = match(o.get('interface'), r'[A-Za-z0-9_.-]{1,15}', 'network interface')
+    try:
+        net = ipaddress.IPv4Network(o.get('subnet', ''))
+    except ValueError:
+        sys.exit('Invalid subnet. Example: 192.168.50.0/24')
+    first, last = ip(o.get('first'), 'first address'), ip(o.get('last'), 'last address')
+    router, dns = ip(o.get('router'), 'gateway'), ip(o.get('dns'), 'DNS server')
+    if not all(ipaddress.IPv4Address(a) in net for a in (first, last, router)):
+        sys.exit('The address range and gateway must be inside the subnet.')
+    if ipaddress.IPv4Address(first) > ipaddress.IPv4Address(last):
+        sys.exit('The first address is after the last one.')
+    have = [ipaddress.IPv4Interface(a['local'] + '/32').ip
+            for i in json.loads(out('ip', '-j', '-4', 'addr', 'show', iface))
+            for a in i.get('addr_info', [])]
+    if not any(a in net for a in have):
+        sys.exit('%s has no fixed address in %s. Set one first.' % (iface, net))
+    apt('kea-dhcp4-server')
+    write('/etc/kea/kea-dhcp4.conf', json.dumps({'Dhcp4': {
+        'interfaces-config': {'interfaces': [iface]},
+        'lease-database': {'type': 'memfile', 'persist': True},
+        'valid-lifetime': 43200,
+        'subnet4': [{'id': 1, 'subnet': str(net), 'interface': iface,
+                     'pools': [{'pool': '%s - %s' % (first, last)}],
+                     'option-data': [{'name': 'routers', 'data': router},
+                                     {'name': 'domain-name-servers', 'data': dns}]}]}}, indent=2))
+    run('kea-dhcp4', '-t', '/etc/kea/kea-dhcp4.conf')
+    enable('kea-dhcp4-server')
+    firewall('dhcp', ['iifname "%s" udp dport 67 accept' % iface])
+
+
+def add_domain(o):
+    realm = match(o.get('realm', '').lower(), DOMAIN, 'domain')
+    pw = password(o.get('password'))
+    if not (re.search('[A-Z]', pw) and re.search('[a-z]', pw) and re.search('[0-9]', pw)):
+        sys.exit('A domain password needs upper case, lower case and a digit.')
+    forwarder = ip(o.get('forwarder') or '1.1.1.1', 'forwarder')
+    address = ip(o.get('address') or primary_ip(), 'server address')
+    netbios = realm.split('.')[0][:15].upper()
+    host = os.uname().nodename.split('.')[0]
+    if netbios == host.upper():
+        sys.exit('The domain must not start with the computer name (%s).' % host)
+    apt('samba-ad-dc', 'samba-dsdb-modules', 'samba-vfs-modules', 'winbind', 'krb5-user',
+        'smbclient', 'bind9-dnsutils')
+    subprocess.run(['systemctl', 'disable', '--now', 'smbd', 'nmbd', 'winbind'])
+    subprocess.run(['systemctl', 'stop', 'samba-ad-dc'])
+    if os.path.exists('/var/lib/samba/private/sam.ldb'):
+        sys.exit('A domain already exists on this server.')
+    if os.path.exists('/etc/samba/smb.conf'):
+        os.replace('/etc/samba/smb.conf', '/etc/samba/smb.conf.before-hardix')
+    run('samba-tool', 'domain', 'provision', '--use-rfc2307', '--realm=' + realm.upper(),
+        '--domain=' + netbios, '--server-role=dc', '--dns-backend=SAMBA_INTERNAL',
+        '--host-ip=' + address, '--option=dns forwarder = ' + forwarder,
+        stdout=subprocess.DEVNULL)
+    # no terminal, so the new password is read from stdin and never appears in the process list
+    run('samba-tool', 'user', 'setpassword', 'Administrator',
+        input=(pw + '\n' + pw + '\n').encode(), start_new_session=True)
+    shutil.copy('/var/lib/samba/private/krb5.conf', '/etc/krb5.conf')
+    write('/etc/hosts', f'127.0.0.1 localhost\n{address} {host}.{realm} {host}\n::1 localhost ip6-localhost\n')
+    write('/etc/systemd/resolved.conf.d/hardix-domain.conf', '[Resolve]\nDNSStubListener=no\n')
+    run('systemctl', 'restart', 'systemd-resolved')
+    os.remove('/etc/resolv.conf')
+    write('/etc/resolv.conf', f'nameserver 127.0.0.1\nsearch {realm}\n')
+    run('systemctl', 'unmask', 'samba-ad-dc')
+    enable('samba-ad-dc')
+    firewall('domain', ['tcp dport { 53, 88, 135, 139, 389, 445, 464, 636, 3268, 3269 } accept',
+                        'udp dport { 53, 88, 123, 137, 138, 389, 464 } accept',
+                        'tcp dport 49152-65535 accept'])
+
+
+def add_vm(o):
+    apt('libvirt-daemon-system', 'libvirt-clients', 'qemu-system-x86', 'qemu-utils', 'virtinst',
+        'ovmf', 'dnsmasq-base', 'virt-manager')
+    for user in (u.pw_name for u in pwd.getpwall() if 1000 <= u.pw_uid < 60000):
+        run('usermod', '-aG', 'libvirt', user)
+    enable('libvirtd')
+    firewall('vm', ['iifname "virbr0" udp dport { 53, 67 } accept', 'iifname "virbr0" tcp dport 53 accept'],
+             ['iifname "virbr0" accept', 'oifname "virbr0" ct state established,related accept'])
+    # No DNS service on the VM network, so it never competes with the DNS or Domain roles for port 53.
+    # Guests are told to use an outside DNS server instead.
+    subprocess.run(['virsh', 'net-destroy', 'default'], capture_output=True)
+    subprocess.run(['virsh', 'net-undefine', 'default'], capture_output=True)
+    write('/var/lib/hardix/vm-network.xml', """<network xmlns:dnsmasq="http://libvirt.org/schemas/network/dnsmasq/1.0">
+  <name>default</name>
+  <forward mode="nat"/>
+  <bridge name="virbr0" stp="on" delay="0"/>
+  <dns enable="no"/>
+  <ip address="192.168.122.1" netmask="255.255.255.0">
+    <dhcp><range start="192.168.122.2" end="192.168.122.254"/></dhcp>
+  </ip>
+  <dnsmasq:options><dnsmasq:option value="dhcp-option=option:dns-server,1.1.1.1"/></dnsmasq:options>
+</network>
+""")
+    run('virsh', 'net-define', '/var/lib/hardix/vm-network.xml')
+    run('virsh', 'net-autostart', 'default')
+    run('virsh', 'net-start', 'default')
+
+
+def add_rdp(o):
+    apt('xrdp', 'xorgxrdp', 'dbus-x11')
+    write('/etc/xrdp/startwm.sh', '#!/bin/sh\nunset DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR\n'
+          '. /etc/profile\nexec dbus-launch --exit-with-session startxfce4\n', 0o755)
+    run('usermod', '-aG', 'ssl-cert', 'xrdp')
+    enable('xrdp-sesman', 'xrdp')
+    firewall('rdp', ['tcp dport 3389 accept'])
+
+
+def add_print(o):
+    apt('cups', 'cups-client', 'cups-filters', 'printer-driver-cups-pdf')
+    run('cupsctl', '--share-printers', '--remote-any')
+    for user in (u.pw_name for u in pwd.getpwall() if 1000 <= u.pw_uid < 60000):
+        run('usermod', '-aG', 'lpadmin', user)
+    write('/etc/cups/cupsd.conf', re.sub(r'(?m)^ServerAlias .*\n', '', open('/etc/cups/cupsd.conf').read())
+          + 'ServerAlias %s %s.local\n' % (os.uname().nodename, os.uname().nodename))
+    enable('cups')
+    firewall('print', ['tcp dport 631 accept'])
+
+
+def add_webadmin(o):
+    apt('cockpit-ws', 'cockpit-system', 'cockpit-bridge')
+    run('systemctl', 'enable', '--now', 'cockpit.socket')
+    firewall('webadmin', ['tcp dport 9090 accept'])
+
+
+def add_updates(o):
+    apt('apt-cacher-ng')
+    enable('apt-cacher-ng')
+    firewall('updates', ['tcp dport 3142 accept'])
+
+
+ROLES = {  # id: (name, services stopped on removal, fields)
+    'files': ('File Server', ['smbd'], [('share', 'Share name', 'shared'), ('user', 'User allowed in', '@me'),
+                                        ('password', 'File sharing password', None)]),
+    'web': ('Web Server', ['nginx'], []),
+    'dns': ('DNS Server', ['named'], [('domain', 'Domain', 'home.lan'), ('address', 'This server\'s address', '@ip'),
+                                      ('forwarder', 'Forward other lookups to', '1.1.1.1')]),
+    'dhcp': ('DHCP Server', ['kea-dhcp4-server'], [
+        ('interface', 'Network interface', ''), ('subnet', 'Subnet', '192.168.50.0/24'),
+        ('first', 'First address', '192.168.50.100'), ('last', 'Last address', '192.168.50.200'),
+        ('router', 'Gateway', '192.168.50.1'), ('dns', 'DNS server', '192.168.50.1')]),
+    'domain': ('Domain Controller (Active Directory)', ['samba-ad-dc'], [
+        ('realm', 'Domain', 'corp.lan'), ('password', 'Administrator password', None),
+        ('address', 'This server\'s address', '@ip'), ('forwarder', 'Forward other lookups to', '1.1.1.1')]),
+    'vm': ('Virtual Machines', ['libvirtd'], []),
+    'rdp': ('Remote Desktop', ['xrdp', 'xrdp-sesman'], []),
+    'print': ('Print Server', ['cups', 'cups.socket'], []),
+    'webadmin': ('Web Management', ['cockpit.socket'], []),
+    'updates': ('Update Cache', ['apt-cacher-ng'], []),
+}
+CONFLICTS = {'domain': {'files', 'dns'}, 'files': {'domain'}, 'dns': {'domain'},
+             'dhcp': {'vm'}, 'vm': {'dhcp'}}
+
+
+def main():
+    cmd = sys.argv[1] if len(sys.argv) > 1 else ''
+    have = installed()
+    if cmd == 'list':
+        for r, (name, _, _) in ROLES.items():
+            print('%-9s %-9s %s' % (r, 'installed' if r in have else '-', name))
+        return
+    if cmd not in ('add', 'remove') or len(sys.argv) != 3 or sys.argv[2] not in ROLES:
+        sys.exit(__doc__ + '\nRoles: ' + ' '.join(ROLES))
+    if os.geteuid():
+        sys.exit('Run with sudo.')
+    role = sys.argv[2]
+    if cmd == 'add':
+        clash = CONFLICTS.get(role, set()) & set(have)
+        if clash:
+            sys.exit('Remove %s first; it cannot share a server with this role.' % ', '.join(sorted(clash)))
+        raw = '' if sys.stdin.isatty() else sys.stdin.read()
+        globals()['add_' + role](json.loads(raw) if raw.strip() else {})
+        have = sorted(set(have) | {role})
+    else:
+        if role == 'domain':
+            sys.exit('Removing a domain controller is not supported.')
+        subprocess.run(['systemctl', 'disable', '--now', *ROLES[role][1]])
+        firewall(role)
+        have = [r for r in have if r != role]
+    write(STATE, json.dumps(have))
+    print('DONE')
+
+
+if __name__ == '__main__':
+    main()

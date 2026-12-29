@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Server Manager
+Comment=Add and remove server roles
+Exec=/usr/local/bin/hardix-server-manager
+Icon=preferences-system
+Categories=System;Settings;
+Terminal=false

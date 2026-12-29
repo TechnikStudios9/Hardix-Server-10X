@@ -1,1 +1,53 @@
-# Hardix-Server-10X
+# Hardix Server 10X
+
+**Download:** get `hardix-server-10x-english.iso` from the [Releases page](https://github.com/TechnikStudios9/Hardix-Server-10X/releases).
+GitHub builds a new one whenever the system files change.
+A server OS with an Xfce desktop, built from Ubuntu 26.04 LTS packages. x86-64, UEFI only.
+
+## Install
+1. Boot `hardix-server-10x-english.iso` (virtual machine: attach it as a CD, enable UEFI/EFI, 2 GB RAM or more, disk 8 GB or more).
+2. Follow Setup: language, time zone, keyboard, license, disk, account. No product key.
+3. Restart and remove the ISO.
+
+**Setup erases the whole disk you choose.** It cannot keep other operating systems or partitions.
+
+## Build the ISO yourself (as root, on Ubuntu or Debian)
+    apt install debootstrap ubuntu-keyring squashfs-tools xorriso mtools grub-efi-amd64-bin grub-common
+    ./build.sh                    # writes out/hardix-server-10x-english.iso
+    KERNEL=generic ./build.sh     # more hardware drivers, for physical computers (untested; same removals apply)
+
+## Test
+    apt install qemu-system-x86 qemu-utils ovmf openssh-client
+    ./test.py                     # installs to a blank virtual disk and checks the result
+
+## Installed system
+- Your account has `sudo`; root is locked.
+- SSH accepts keys only. Paste a public key during Setup, or add one later.
+- Firewall drops inbound traffic except SSH and ICMP. Automatic security updates. DHCP on wired networks.
+- No web browser.
+
+## Server roles
+Open **Server Manager** on the desktop, or use `sudo hardix-role add ROLE`. Adding a role downloads it, so the server needs internet access.
+
+| Role | ROLE | What you get |
+|---|---|---|
+| File Server | files | Windows file sharing (SMB) for members of the `fileshare` group |
+| Web Server | web | nginx, pages in /var/www/html (no HTTPS certificate set up) |
+| DNS Server | dns | BIND with your own zone; add records in /etc/bind/db.<domain>, then raise its serial number |
+| DHCP Server | dhcp | Kea. The chosen interface needs a fixed address first |
+| Domain Controller | domain | Samba Active Directory, functional level 2008 R2. Give the server a fixed address first |
+| Virtual Machines | vm | KVM/libvirt with virt-manager, NAT network |
+| Remote Desktop | rdp | Connect with any RDP client; don't be logged in at the console as the same user |
+| Print Server | print | CUPS on port 631 (add printers there) |
+| Web Management | webadmin | Cockpit at https://SERVER:9090 |
+| Update Cache | updates | apt-cacher-ng on port 3142, for Linux machines only |
+
+Some roles can't share a server: domain with files or dns, and dhcp with vm. A domain controller can't be removed.
+DNS forwarding does not validate DNSSEC, so it works behind routers that strip it.
+Not provided: Group Policy editing on the server, Exchange, SharePoint, failover clustering, Windows software.
+
+## Limits
+- English only. Secure Boot and legacy BIOS are not supported.
+- No Wi-Fi, Bluetooth, sound, TV tuner or webcam drivers. Networking is wired (or a virtual wired adapter).
+- The downloaded ISO uses the Ubuntu `virtual` kernel, meant for virtual machines.
+- Tested in QEMU only.

@@ -1,0 +1,116 @@
+#!/usr/bin/python3
+"""Hardix Server Manager: the window for adding and removing server roles."""
+import getpass, importlib.machinery, importlib.util, json, subprocess, threading
+import gi
+gi.require_version('Gtk', '3.0')
+from gi.repository import Gtk, GLib
+
+TOOL = '/usr/local/sbin/hardix-role'
+loader = importlib.machinery.SourceFileLoader('roles', TOOL)
+roles = importlib.util.module_from_spec(importlib.util.spec_from_loader('roles', loader))
+loader.exec_module(roles)
+
+
+def ask(parent, title, fields):
+    d = Gtk.Dialog(title=title, transient_for=parent, modal=True)
+    d.add_buttons('_Cancel', Gtk.ResponseType.CANCEL, '_OK', Gtk.ResponseType.OK)
+    d.set_default_response(Gtk.ResponseType.OK)
+    grid = Gtk.Grid(row_spacing=8, column_spacing=12, margin=16)
+    entries = {}
+    for i, (key, label, default) in enumerate(fields):
+        e = Gtk.Entry(activates_default=True, width_chars=28)
+        if default is None:
+            e.set_visibility(False)
+        elif default == '@me':
+            e.set_text(getpass.getuser())
+        elif default == '@ip':
+            try:
+                e.set_text(roles.primary_ip())
+            except Exception:
+                pass
+        else:
+            e.set_text(default)
+        grid.attach(Gtk.Label(label=label, xalign=0), 0, i, 1, 1)
+        grid.attach(e, 1, i, 1, 1)
+        entries[key] = e
+    d.get_content_area().add(grid)
+    d.show_all()
+    ok = d.run() == Gtk.ResponseType.OK
+    values = {k: e.get_text() for k, e in entries.items()}
+    d.destroy()
+    return values if ok else None
+
+
+class Manager(Gtk.Window):
+    def __init__(self):
+        super().__init__(title='Hardix Server Manager')
+        self.set_default_size(760, 600)
+        self.connect('destroy', Gtk.main_quit)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin=16)
+        self.add(box)
+        head = Gtk.Label(xalign=0)
+        head.set_markup('<span size="x-large" weight="bold">Server Roles</span>')
+        box.pack_start(head, False, False, 0)
+        self.grid = Gtk.Grid(row_spacing=6, column_spacing=24)
+        box.pack_start(self.grid, False, False, 0)
+        self.status = Gtk.Label(label='Adding a role downloads it, so this server needs internet access.', xalign=0)
+        box.pack_start(self.status, False, False, 0)
+        scroll = Gtk.ScrolledWindow(expand=True)
+        self.log = Gtk.TextView(editable=False, monospace=True)
+        scroll.add(self.log)
+        box.pack_start(scroll, True, True, 0)
+        self.refresh()
+
+    def refresh(self):
+        for child in self.grid.get_children():
+            self.grid.remove(child)
+        have = roles.installed()
+        for row, (role, (name, _, _)) in enumerate(roles.ROLES.items()):
+            self.grid.attach(Gtk.Label(label=name, xalign=0, hexpand=True), 0, row, 1, 1)
+            self.grid.attach(Gtk.Label(label='Installed' if role in have else 'Not installed', xalign=0), 1, row, 1, 1)
+            b = Gtk.Button(label='Remove' if role in have else 'Add')
+            b.set_sensitive(not (role == 'domain' and role in have))
+            b.connect('clicked', self.change, role, 'remove' if role in have else 'add')
+            self.grid.attach(b, 2, row, 1, 1)
+        self.grid.show_all()
+
+    def change(self, _button, role, action):
+        name, _, fields = roles.ROLES[role]
+        options = {}
+        if action == 'add' and fields:
+            options = ask(self, name, fields)
+            if options is None:
+                return
+        secret = ask(self, 'Administrator', [('pw', 'Your login password', None)])
+        if secret is None:
+            return
+        self.grid.set_sensitive(False)
+        self.status.set_text('Working on %s. This can take several minutes...' % name)
+        self.log.get_buffer().set_text('')
+
+        def work():
+            # -k makes sudo always read the password, so it never leaks into the options
+            p = subprocess.Popen(['sudo', '-k', '-S', '-p', '', TOOL, action, role], stdin=subprocess.PIPE,
+                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            p.stdin.write(secret['pw'] + '\n' + (json.dumps(options) if action == 'add' else ''))
+            p.stdin.close()
+            last = ''
+            for line in p.stdout:
+                last = line.strip() or last
+                GLib.idle_add(self.append, line)
+            GLib.idle_add(self.finished, name, p.wait(), last)
+        threading.Thread(target=work, daemon=True).start()
+
+    def append(self, line):
+        buf = self.log.get_buffer()
+        buf.insert(buf.get_end_iter(), line)
+        self.log.scroll_to_iter(buf.get_end_iter(), 0, False, 0, 0)
+
+    def finished(self, name, code, last):
+        self.grid.set_sensitive(True)
+        self.status.set_text('%s: done.' % name if code == 0 else '%s failed: %s' % (name, last))
+        self.refresh()
+
+
+Manager().show_all()
+Gtk.main()

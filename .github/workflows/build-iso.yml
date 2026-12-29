@@ -1,0 +1,32 @@
+name: Build ISO
+on:
+  push:
+    branches: [main]
+    paths: [build.sh, packages.list, 'overlay/**', .github/workflows/build-iso.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write   # to publish the release
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y debootstrap ubuntu-keyring squashfs-tools xorriso mtools dosfstools grub-efi-amd64-bin grub-common
+      - name: Build
+        run: sudo ./build.sh
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd out
+          sha256sum hardix-server-10x-english.iso > SHA256SUMS.txt
+          gh release create "build-$GITHUB_RUN_NUMBER" hardix-server-10x-english.iso SHA256SUMS.txt \
+            --target "$GITHUB_SHA" \
+            --title "Hardix Server 10X (build $GITHUB_RUN_NUMBER)" \
+            --notes "English installer ISO, UEFI only. Built automatically; not install-tested by this workflow."
