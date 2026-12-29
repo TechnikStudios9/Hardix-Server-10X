@@ -1,17 +1,33 @@
-# Hardix Server 10X
+<p align="center">
+  <img src="overlay/usr/share/backgrounds/hardix/wallpaper.svg" alt="Hardix Server 10X" width="100%">
+</p>
 
-**Download:** get `hardix-server-10x-english.iso` from the [Releases page](https://github.com/TechnikStudios9/Hardix-Server-10X/releases).
-GitHub builds a new one whenever the system files change.
-A server OS with an Xfce desktop, built from Ubuntu 26.04 LTS packages. x86-64, UEFI only.
+<p align="center"><strong>A server system with a desktop, a guided setup and a Server Manager. Free, with no product key.</strong></p>
+
+<p align="center">
+  <a href="https://github.com/TechnikStudios9/Hardix-Server-10X/releases/latest/download/hardix-server-10x-english.iso"><strong>⬇ Download the ISO</strong></a> ·
+  <a href="https://technikstudios9.github.io/Hardix-Server-10X/">Website</a> ·
+  <a href="https://github.com/TechnikStudios9/Hardix-Server-10X/releases">All releases</a>
+</p>
 
 ## Editions
 All free, all on the same ISO. Setup asks which one you want.
 
-| Edition | Server roles |
-|---|---|
-| Hardix Server 10 | File, web, print |
-| Hardix Server 10S | The above, plus DNS, DHCP, remote desktop, web management, update cache |
-| Hardix Server 10X | The above, plus Active Directory domain controller and virtual machines |
+| Server role | 10 | 10S | 10X |
+|---|:-:|:-:|:-:|
+| File server | ✅ | ✅ | ✅ |
+| Web server | ✅ | ✅ | ✅ |
+| Print server | ✅ | ✅ | ✅ |
+| DNS server | | ✅ | ✅ |
+| DHCP server | | ✅ | ✅ |
+| Remote desktop | | ✅ | ✅ |
+| Web management | | ✅ | ✅ |
+| Update cache | | ✅ | ✅ |
+| Active Directory domain controller | | | ✅ |
+| Virtual machines | | | ✅ |
+
+## Screenshots
+![Hardix Setup screens](docs/setup.png)
 
 ## Install
 1. Boot `hardix-server-10x-english.iso` (virtual machine: attach it as a CD, enable UEFI/EFI, 2 GB RAM or more, disk 8 GB or more).
