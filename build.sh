@@ -125,9 +125,13 @@ cat > "$I/boot/grub/grub.cfg" <<L
 serial --unit=0 --speed=115200
 terminal_input serial console
 terminal_output serial console
-set timeout=3
+set timeout=10
 menuentry "Hardix Server Setup ($LABEL)" {
   linux /live/vmlinuz boot=live components quiet console=tty0 console=ttyS0,115200
+  initrd /live/initrd.img
+}
+menuentry "Hardix Server Setup (safe graphics: use if the screen stays black)" {
+  linux /live/vmlinuz boot=live components nomodeset console=ttyS0,115200 console=tty0
   initrd /live/initrd.img
 }
 L
