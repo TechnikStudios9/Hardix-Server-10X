@@ -36,4 +36,4 @@ jobs:
           gh release create "build-$GITHUB_RUN_NUMBER" *.iso SHA256SUMS.txt \
             --target "$GITHUB_SHA" \
             --title "Hardix Server 10, 10S and 10X (build $GITHUB_RUN_NUMBER)" \
-            --notes "Free editions, chosen during Setup: 10, 10S and 10X. Two downloads: english (smaller) and full (all drivers, languages and manuals). UEFI only. Built automatically; not install-tested by this workflow."
+            --notes "Free editions, chosen during Setup: 10, 10S and 10X. Two downloads: english (smaller) and full (all drivers, languages and manuals). UEFI, Secure Boot supported. Built automatically; not install-tested by this workflow."

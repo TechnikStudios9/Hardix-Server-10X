@@ -83,7 +83,10 @@ DNS forwarding does not validate DNSSEC, so it works behind routers that strip i
 Not provided: Group Policy editing on the server, Exchange, SharePoint, failover clustering, Windows software.
 
 ## Limits
-- English only. Secure Boot and legacy BIOS are not supported.
+- English only. UEFI with Secure Boot on or off; legacy BIOS is not supported.
+- A manual opens at first login and covers connecting Windows XP to 11 and Mac OS X 10.1 or later.
+- File sharing for Windows XP and old Macs is off unless you allow it when adding File Server (it uses the weak SMB1 protocol).
+- The desktop can be detached (`sudo hardix-gui off`) and attached again (`sudo hardix-gui on`).
 - Protection: firewall (incoming blocked except SSH and ping), key-only SSH with no root login, automatic security
   updates, AppArmor, fail2ban (blocks repeated failed SSH logins), an audit log and hardened kernel settings.
 - The English ISO has no Wi-Fi, Bluetooth, sound, TV tuner or webcam drivers. Networking is wired (or a virtual wired adapter).
