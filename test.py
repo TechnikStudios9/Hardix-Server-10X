@@ -123,6 +123,20 @@ try:
     time.sleep(90)
     shot('10-desktop')
     say('desktop session:', ssh('pgrep -c xfce4-session').stdout.strip())
+    # detach the desktop, restart, check it stayed off, then attach it again
+    sudo = f'echo {PASSWORD} | sudo -S -p "" '
+    ssh(sudo + 'hardix-gui off')
+    ssh(sudo + 'systemctl reboot')
+    time.sleep(30)
+    for _ in range(90):
+        time.sleep(5)
+        if ssh('true').returncode == 0:
+            break
+    else:
+        raise SystemExit('no SSH after detaching the desktop')
+    time.sleep(30)
+    say('detached:', ssh('hardix-gui status; systemctl is-active lightdm').stdout.split())
+    say('attach:', ssh(sudo + 'hardix-gui on; sleep 20; systemctl is-active lightdm').stdout.split())
     say('PASS')
 finally:
     vm.kill()

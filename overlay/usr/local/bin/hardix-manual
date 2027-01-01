@@ -14,7 +14,7 @@ gi.require_version('Gtk', '3.0')
 from gi.repository import Gtk
 
 with open('/usr/local/share/hardix/manual.txt') as f:
-    chapters = [c.split('\\n', 1) for c in f.read().split('\\n## ')[1:]]
+    chapters = [c.split('\n', 1) for c in f.read().split('\n## ')[1:]]
 
 win = Gtk.Window(title='Hardix Server Manual')
 win.set_default_size(900, 600)
@@ -26,7 +26,7 @@ side = Gtk.StackSidebar(stack=pages)
 for i, (title, body) in enumerate(chapters):
     view = Gtk.TextView(editable=False, cursor_visible=False, wrap_mode=Gtk.WrapMode.WORD_CHAR,
                         left_margin=20, right_margin=20, top_margin=16, bottom_margin=16)
-    view.get_buffer().set_text(title + '\\n\\n' + body.strip())
+    view.get_buffer().set_text(title + '\n\n' + body.strip())
     scroll = Gtk.ScrolledWindow(expand=True)
     scroll.add(view)
     pages.add_titled(scroll, str(i), title)

@@ -21,27 +21,27 @@ never let the internet reach this server, and turn it off when the old computers
 
 ## Windows 10 and 11
 1. Open File Explorer.
-2. Type   \\\\ADDRESS\\SHARE   in the address bar and press Enter.
+2. Type   \\ADDRESS\SHARE   in the address bar and press Enter.
 3. Enter your Hardix user name and file sharing password.
 
 To keep it as a drive: right-click This PC, choose Map network drive, pick a letter,
-enter \\\\ADDRESS\\SHARE and tick Reconnect at sign-in.
+enter \\ADDRESS\SHARE and tick Reconnect at sign-in.
 
 ## Windows 8 and 8.1
 1. Press Windows key + R.
-2. Type   \\\\ADDRESS\\SHARE   and press Enter.
+2. Type   \\ADDRESS\SHARE   and press Enter.
 3. Enter your user name and file sharing password.
 To keep it: open This PC, choose Map network drive on the Computer tab.
 
 ## Windows 7 and Vista
-1. Click Start, type   \\\\ADDRESS\\SHARE   in the search box and press Enter.
+1. Click Start, type   \\ADDRESS\SHARE   in the search box and press Enter.
 2. Enter your user name and file sharing password.
 To keep it: open Computer and choose Map network drive.
 
 ## Windows XP
 First turn on old computer support (see "Windows XP and old Macs").
 1. Click Start, then Run.
-2. Type   \\\\ADDRESS\\SHARE   and click OK.
+2. Type   \\ADDRESS\SHARE   and click OK.
 3. Enter your user name and file sharing password.
 To keep it: open My Computer, then Tools, Map Network Drive.
 
@@ -60,7 +60,7 @@ Upgrade that Mac to 10.1 or later.
 - Are both computers on the same network? A virtual machine usually needs a Bridged network adapter.
 - Test from the other computer:   ping ADDRESS
 - Use the file sharing password, which can differ from your login password.
-- On Windows, if it offers a different user, type   ADDRESS\\yourname   as the user name.
+- On Windows, if it offers a different user, type   ADDRESS\yourname   as the user name.
 
 ## Turning the desktop off and on
 The desktop can be detached so the server starts to a text login and uses less memory.

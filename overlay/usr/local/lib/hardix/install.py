@@ -117,10 +117,13 @@ def main():
         say(94, 'Installing the boot loader')
         chroot('grub-install', '--target=x86_64-efi', '--efi-directory=/boot/efi',
                '--removable', '--no-nvram', '--uefi-secure-boot')
-        # the signed GRUB reads its first config from EFI/ubuntu on the EFI partition
-        write('/boot/efi/EFI/ubuntu/grub.cfg',
-              'search --no-floppy --fs-uuid --set=root %s\nset prefix=($root)/boot/grub\n'
-              'configfile $prefix/grub.cfg\n' % uuid(root))
+        # Which signed GRUB ends up on the disk decides where it looks first: the removable-media build
+        # reads /boot/grub/grub.cfg on the EFI partition, the other one EFI/ubuntu/grub.cfg. Write both.
+        first = ('search --no-floppy --fs-uuid --set=root %s\nset prefix=($root)/boot/grub\n'
+                 'configfile $prefix/grub.cfg\n' % uuid(root))
+        write('/boot/efi/EFI/ubuntu/grub.cfg', first)
+        write('/boot/efi/boot/grub/grub.cfg', first)
+        write('/boot/efi/.disk/info', 'Hardix Server\n')
         # keep the fallback boot files current when GRUB or shim get security updates
         chroot('debconf-set-selections', input=b'grub-efi-amd64 grub2/force_efi_extra_removable boolean true\n')
         # /boot/vmlinuz and initrd.img are links that kernel updates keep current
