@@ -3,7 +3,7 @@
   hardix-role list
   hardix-role add ROLE      (options as JSON on stdin)
   hardix-role remove ROLE   (keeps your data and settings files)"""
-import ipaddress, json, os, pwd, re, shutil, subprocess, sys
+import getpass, ipaddress, json, os, pwd, re, shutil, subprocess, sys
 
 STATE = '/var/lib/hardix/roles.json'
 
@@ -323,6 +323,20 @@ def edition():
     return name if name in EDITIONS else '10X'
 
 
+def ask(role):
+    options = {}
+    for key, label, default in ROLES[role][2]:
+        if default is None:
+            options[key] = getpass.getpass(label + ': ')
+            continue
+        if default == '@me':
+            default = os.environ.get('SUDO_USER', '')
+        elif default == '@ip':
+            default = primary_ip()
+        options[key] = input('%s [%s]: ' % (label, default)).strip() or default
+    return options
+
+
 def main():
     cmd = sys.argv[1] if len(sys.argv) > 1 else ''
     have = installed()
@@ -345,8 +359,12 @@ def main():
         clash = CONFLICTS.get(role, set()) & set(have)
         if clash:
             sys.exit('Remove %s first; it cannot share a server with this role.' % ', '.join(sorted(clash)))
-        raw = '' if sys.stdin.isatty() else sys.stdin.read()
-        globals()['add_' + role](json.loads(raw) if raw.strip() else {})
+        if sys.stdin.isatty():
+            options = ask(role)
+        else:
+            raw = sys.stdin.read()
+            options = json.loads(raw) if raw.strip() else {}
+        globals()['add_' + role](options)
         have = sorted(set(have) | {role})
     else:
         if role == 'domain':

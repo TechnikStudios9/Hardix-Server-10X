@@ -3,6 +3,10 @@
 import json, os, re, subprocess, sys
 
 T = '/mnt/target'
+# removed from Edition 10, which is command line only
+DESKTOP = ['xserver-xorg*', 'xorg*', 'xfce4*', 'lightdm*', 'thunar*', 'mousepad', 'xinit', 'x11-xserver-utils',
+           'x11-xkb-utils', 'python3-gi', 'gir1.2-gtk-3.0', 'adwaita-icon-theme', 'librsvg2-common',
+           'xdg-desktop-portal*', 'dbus-x11']
 SQUASHFS = '/run/live/medium/live/filesystem.squashfs'
 
 
@@ -91,6 +95,12 @@ def main():
         write('/etc/X11/xorg.conf.d/00-keyboard.conf',
               'Section "InputClass"\n  Identifier "keyboard"\n  MatchIsKeyboard "on"\n'
               '  Option "XkbLayout" "%s"\nEndSection\n' % kb)
+        if edition == '10':   # before the user is made, so no desktop icons are copied
+            chroot('sh', '-c', 'rm -rf /etc/skel/Desktop /etc/xdg/autostart/hardix-manual.desktop '
+                   '/usr/share/applications/hardix-manual.desktop /usr/local/bin/hardix-server-manager')
+            write('/etc/motd', 'Hardix Server 10 (command line)\n'
+                  '  Manual:  hardix-manual\n  Roles:   sudo hardix-role list\n'
+                  '           sudo hardix-role add files\n')
         chroot('useradd', '-m', '-s', '/bin/bash', '-U', '-G', 'sudo', user)
         chroot('chpasswd', input=('%s:%s\n' % (user, a['password'])).encode())
         chroot('passwd', '-l', 'root')
@@ -103,6 +113,12 @@ def main():
         chroot('env', 'DEBIAN_FRONTEND=noninteractive', 'apt-get', 'purge', '-y',
                'live-boot', 'live-boot-initramfs-tools')
         chroot('systemctl', 'disable', 'hardix-setup')
+        if edition == '10':
+            say(85, 'Removing the desktop')
+            env = ('env', 'DEBIAN_FRONTEND=noninteractive', 'apt-get', '-y')
+            chroot('systemctl', 'set-default', 'multi-user.target')
+            chroot(*env, 'purge', *DESKTOP)
+            chroot(*env, 'autoremove', '--purge')
         for f in ('/etc/systemd/system/hardix-setup.service',
                   '/etc/systemd/system/lightdm.service.d/not-live.conf'):
             os.remove(T + f)

@@ -1,11 +1,12 @@
 #!/usr/bin/python3
 """Install from the ISO onto a blank virtual disk, then boot and check the result.
-Needs qemu-system-x86, qemu-utils, ovmf, openssh-client. Usage: ./test.py"""
+Needs qemu-system-x86, qemu-utils, ovmf, openssh-client. Usage: [EDITION=10|10S|10X] ./test.py"""
 import json, os, secrets, socket, subprocess, time
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)) + '/out')
 os.makedirs('shots', exist_ok=True)
 USER, PASSWORD = 'tester', secrets.token_hex(8)
+EDITION = os.environ.get('EDITION', '10X')
 for f in ('key', 'key.pub', 'serial.log', 'qmp.sock'):
     if os.path.exists(f):
         os.remove(f)
@@ -88,7 +89,10 @@ try:
 
     wait_page('language'); time.sleep(45); shot('1-language'); keys('alt', 'n')
     wait_page('install-now'); shot('2-install-now'); keys('alt', 'i')
-    wait_page('edition'); shot('2b-edition'); keys('alt', 'n')
+    wait_page('edition')
+    for _ in range({'10': 2, '10S': 1, '10X': 0}[EDITION]):
+        keys('up')
+    shot('2b-edition'); keys('alt', 'n')
     wait_page('license'); shot('3-license'); keys('alt', 'a'); keys('alt', 'n')
     wait_page('disk'); shot('4-disk'); keys('alt', 'n')
     wait_page('account')
@@ -117,6 +121,13 @@ try:
             'dpkg -l live-boot 2>/dev/null | grep -c ^ii; ls /usr/local/lib/hardix; hardix-role list; ls ~/Desktop; '
             f'echo {PASSWORD} | sudo -S -p "" sh -c "id -un; passwd -S root | cut -c1-6"')
     say(r.stdout + r.stderr)
+    if EDITION == '10':
+        say('command line:', ssh('cat /etc/hardix-edition; systemctl get-default; dpkg -l "xserver-xorg*" "xfce4*" "lightdm*" '
+                                '| grep -c ^ii; hardix-gui on 2>&1; hardix-manual | head -3; cat /etc/motd; '
+                                'python3 -c "import gi" 2>&1 | tail -1').stdout)
+        shot('10-console')
+        say('PASS')
+        raise SystemExit(0)
     for c in PASSWORD:
         keys(c)
     keys('ret')

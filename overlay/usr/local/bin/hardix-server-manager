@@ -62,6 +62,8 @@ class Manager(Gtk.Window):
         bar = Gtk.Box(spacing=8)
         for label, handler in (('Open _Manual', lambda *_: subprocess.Popen(['hardix-manual'])),
                                ('_Detach Desktop', self.detach)):
+            if handler == self.detach and roles.edition() != '10X':
+                continue
             b = Gtk.Button(label=label, use_underline=True)
             b.connect('clicked', handler)
             bar.pack_start(b, False, False, 0)

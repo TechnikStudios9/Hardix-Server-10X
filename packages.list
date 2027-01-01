@@ -54,4 +54,7 @@ grub2-common
 shim-signed
 grub-efi-amd64-signed
 tzdata
+# keyboard layout on the text console (Edition 10)
+console-setup
+keyboard-configuration
 iproute2

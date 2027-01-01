@@ -9,9 +9,9 @@ HERE = '/usr/local/lib/hardix'
 KEYBOARDS = [('us', 'US'), ('gb', 'United Kingdom'), ('de', 'German'), ('fr', 'French'),
              ('es', 'Spanish'), ('latam', 'Latin American'), ('it', 'Italian'),
              ('pt', 'Portuguese'), ('br', 'Brazilian'), ('se', 'Swedish')]
-EDITIONS = [('10', 'Hardix Server 10', 'File, web and print server.'),
-            ('10S', 'Hardix Server 10S', 'Everything in 10, plus DNS, DHCP, remote desktop,\nweb management and update cache.'),
-            ('10X', 'Hardix Server 10X', 'Everything in 10S, plus Active Directory and virtual machines.')]
+EDITIONS = [('10', 'Hardix Server 10', 'Command line only. File, web and print server.'),
+            ('10S', 'Hardix Server 10S', 'Desktop, always on. Everything in 10, plus DNS, DHCP,\nremote desktop, web management and update cache.'),
+            ('10X', 'Hardix Server 10X', 'Desktop you can detach. Everything in 10S, plus\nActive Directory and virtual machines.')]
 LICENSE = """Hardix Server is assembled from free and open-source software, most of it from
 Ubuntu 26.04 LTS. Each component is covered by its own license, such as the GNU GPL,
 LGPL, MIT, BSD or Apache license. After installation, the full text for every package is

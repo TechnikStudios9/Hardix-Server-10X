@@ -3,6 +3,9 @@
 #   hardix-gui off [--now] | on | status
 [ "$1" = status ] && { systemctl get-default; exit; }
 [ "$(id -u)" = 0 ] || { echo "Run with sudo." >&2; exit 1; }
+edition=$(cat /etc/hardix-edition 2>/dev/null || echo 10X)
+[ "$edition" != 10 ] || { echo "Hardix Server 10 is command line only." >&2; exit 1; }
+[ "$edition" != 10S ] || { echo "Hardix Server 10S always runs the desktop." >&2; exit 1; }
 case "$1" in
   off) systemctl set-default multi-user.target
        echo "Desktop detached. After a restart the server shows a text login. To undo: sudo hardix-gui on"

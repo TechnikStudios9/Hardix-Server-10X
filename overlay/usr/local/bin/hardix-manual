@@ -9,12 +9,19 @@ if '--first-boot' in sys.argv:
     os.makedirs(os.path.dirname(mark), exist_ok=True)
     open(mark, 'w').close()
 
+with open('/usr/local/share/hardix/manual.txt') as f:
+    text = f.read()
+
+if not (os.environ.get('DISPLAY') or os.environ.get('WAYLAND_DISPLAY')):
+    import pydoc
+    pydoc.pager(text)
+    sys.exit()
+
 import gi
 gi.require_version('Gtk', '3.0')
 from gi.repository import Gtk
 
-with open('/usr/local/share/hardix/manual.txt') as f:
-    chapters = [c.split('\n', 1) for c in f.read().split('\n## ')[1:]]
+chapters = [c.split('\n', 1) for c in text.split('\n## ')[1:]]
 
 win = Gtk.Window(title='Hardix Server Manual')
 win.set_default_size(900, 600)

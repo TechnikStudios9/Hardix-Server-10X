@@ -4,6 +4,7 @@ Hardix Server manual
 Hardix shares files with Windows and Mac computers on your network.
 
 1. Open Server Manager and add File Server (the server needs internet for this).
+   On Hardix Server 10 (command line), type   sudo hardix-role add files   instead.
 2. Enter a share name, your Hardix user name and a file sharing password.
 3. Find the server's address: open a terminal and type   hostname -I
 4. Connect from the other computer, using the chapter for its system.
@@ -63,6 +64,7 @@ Upgrade that Mac to 10.1 or later.
 - On Windows, if it offers a different user, type   ADDRESS\yourname   as the user name.
 
 ## Turning the desktop off and on
-The desktop can be detached so the server starts to a text login and uses less memory.
+Hardix Server 10 is command line only, and 10S always runs the desktop.
+On Hardix Server 10X the desktop can be detached so the server starts to a text login and uses less memory.
 Detach: press Detach Desktop in Server Manager, or type   sudo hardix-gui off   then restart.
 Attach again: at the text login, sign in and type   sudo hardix-gui on
