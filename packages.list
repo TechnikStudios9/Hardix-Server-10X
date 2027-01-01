@@ -50,5 +50,8 @@ dosfstools
 e2fsprogs
 grub-efi-amd64-bin
 grub2-common
+# Secure Boot: Microsoft-signed shim and Canonical-signed GRUB
+shim-signed
+grub-efi-amd64-signed
 tzdata
 iproute2

@@ -116,7 +116,13 @@ def main():
                 chroot('update-initramfs', '-c', '-k', name[len('vmlinuz-'):])
         say(94, 'Installing the boot loader')
         chroot('grub-install', '--target=x86_64-efi', '--efi-directory=/boot/efi',
-               '--removable', '--no-nvram')
+               '--removable', '--no-nvram', '--uefi-secure-boot')
+        # the signed GRUB reads its first config from EFI/ubuntu on the EFI partition
+        write('/boot/efi/EFI/ubuntu/grub.cfg',
+              'search --no-floppy --fs-uuid --set=root %s\nset prefix=($root)/boot/grub\n'
+              'configfile $prefix/grub.cfg\n' % uuid(root))
+        # keep the fallback boot files current when GRUB or shim get security updates
+        chroot('debconf-set-selections', input=b'grub-efi-amd64 grub2/force_efi_extra_removable boolean true\n')
         # /boot/vmlinuz and initrd.img are links that kernel updates keep current
         write('/boot/grub/grub.cfg',
               'insmod part_gpt\ninsmod ext2\nsearch --no-floppy --fs-uuid --set=root %s\n'

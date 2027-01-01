@@ -10,13 +10,13 @@ for f in ('key', 'key.pub', 'serial.log', 'qmp.sock'):
     if os.path.exists(f):
         os.remove(f)
 subprocess.run(['ssh-keygen', '-q', '-t', 'ed25519', '-N', '', '-C', 't', '-f', 'key'], check=True)
-subprocess.run('cp /usr/share/OVMF/OVMF_VARS_4M.fd vars.fd && qemu-img create -q -f qcow2 disk.qcow2 12G',
+subprocess.run('cp /usr/share/OVMF/OVMF_VARS_4M.ms.fd vars.fd && qemu-img create -q -f qcow2 disk.qcow2 12G',
                shell=True, check=True)
 accel = 'kvm' if os.access('/dev/kvm', os.W_OK) else 'tcg'
 vm = subprocess.Popen(
-    f'qemu-system-x86_64 -machine q35,accel={accel} -cpu max -m 3072 -smp 4 -display none -vga virtio '
+    f'qemu-system-x86_64 -machine q35,smm=on,accel={accel} -global driver=cfi.pflash01,property=secure,value=on -cpu max -m 3072 -smp 4 -display none -vga virtio '
     '-qmp unix:qmp.sock,server,nowait -serial file:serial.log '
-    '-drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd '
+    '-drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.secboot.fd '
     '-drive if=pflash,format=raw,file=vars.fd '
     '-drive if=none,id=hd,file=disk.qcow2 -device virtio-blk-pci,drive=hd,bootindex=0 '
     '-drive if=none,id=cd,media=cdrom,file=hardix-server-10x-english.iso -device ide-cd,drive=cd,bootindex=1 '
@@ -92,7 +92,7 @@ try:
     wait_page('license'); shot('3-license'); keys('alt', 'a'); keys('alt', 'n')
     wait_page('disk'); shot('4-disk'); keys('alt', 'n')
     wait_page('account')
-    keys('alt', 'u'); type_(USER)
+    keys('alt', 'u'); keys('ctrl', 'a'); type_(USER)
     keys('alt', 'p'); type_(PASSWORD)
     keys('alt', 'f'); type_(PASSWORD)
     keys('alt', 's'); type_(open('key.pub').read().strip())
@@ -110,7 +110,7 @@ try:
         raise SystemExit('installed system never answered on SSH')
     time.sleep(40)
     shot('9-login')
-    r = ssh('systemctl is-system-running --wait; . /etc/os-release; echo "$PRETTY_NAME"; '
+    r = ssh('mokutil --sb-state; systemctl is-system-running --wait; . /etc/os-release; echo "$PRETTY_NAME"; '
             'hostname; findmnt -no SOURCE,FSTYPE /; cat /proc/cmdline; '
             'echo "failed:"; systemctl --failed --no-legend; '
             'for s in lightdm ssh nftables; do echo "$s: $(systemctl is-active $s)"; done; '

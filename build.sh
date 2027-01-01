@@ -10,10 +10,9 @@ MIRROR=${MIRROR:-http://archive.ubuntu.com/ubuntu}
 KERNEL=${KERNEL:-virtual}
 FULL=${FULL:-0}
 if [ "$FULL" = 1 ]; then
-  ISO=hardix-server-10x-full.iso; VOLID=HARDIX_10X_FULL; LABEL=Full; GRUB_OPTS=()
+  ISO=hardix-server-10x-full.iso; VOLID=HARDIX_10X_FULL; LABEL=Full
 else
   ISO=hardix-server-10x-english.iso; VOLID=HARDIX_10X_EN; LABEL=English
-  GRUB_OPTS=(--locales="" --themes="" --fonts="")
 fi
 [ "$(id -u)" = 0 ] || { echo "run as root" >&2; exit 1; }
 OUT=$PWD/out; R=$OUT/rootfs
@@ -135,6 +134,20 @@ menuentry "Hardix Server Setup (safe graphics: use if the screen stays black)" {
   initrd /live/initrd.img
 }
 L
-grub-mkrescue -o "$OUT/$ISO" "${GRUB_OPTS[@]}" "$I" -- -volid "$VOLID"
+# Secure Boot chain: shim (signed by Microsoft) -> GRUB (signed by Canonical) -> signed Ubuntu kernel.
+# The signed CD build of GRUB finds the disc by its /.disk/info file.
+mkdir -p "$I/.disk" "$I/EFI/BOOT"
+echo "Hardix Server ($LABEL)" > "$I/.disk/info"
+cp -L "$R/usr/lib/shim/shimx64.efi.signed.latest" "$I/EFI/BOOT/BOOTX64.EFI"
+cp "$R/usr/lib/grub/x86_64-efi-signed/gcdx64.efi.signed" "$I/EFI/BOOT/grubx64.efi"
+cp "$R/usr/lib/shim/mmx64.efi" "$I/EFI/BOOT/mmx64.efi"
+ESP=$OUT/efi.img
+mkfs.vfat -C "$ESP" 10240 >/dev/null
+mmd -i "$ESP" ::/EFI ::/EFI/BOOT
+mcopy -i "$ESP" "$I"/EFI/BOOT/* ::/EFI/BOOT/
+xorriso -as mkisofs -r -J -volid "$VOLID" -o "$OUT/$ISO" \
+  -append_partition 2 0xef "$ESP" -appended_part_as_gpt \
+  -e --interval:appended_partition_2:all:: -no-emul-boot "$I"
+rm -f "$ESP"
 rm -rf "$I"
 echo "Built $OUT/$ISO"
