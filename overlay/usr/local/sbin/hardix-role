@@ -91,6 +91,7 @@ def add_files(o):
         pwd.getpwnam(user)
     except KeyError:
         sys.exit('There is no user called %s.' % user)
+    legacy = match(o.get('legacy') or 'no', r'yes|no', 'answer for old computers (yes or no)') == 'yes'
     apt('samba', 'smbclient')
     run('groupadd', '-f', 'fileshare')
     run('usermod', '-aG', 'fileshare', user)
@@ -98,10 +99,13 @@ def add_files(o):
     os.makedirs(path, exist_ok=True)
     shutil.chown(path, group='fileshare')
     os.chmod(path, 0o2770)
+    # Windows XP and early Mac OS X only speak the old SMB1 protocol, which is much weaker
+    protocol = ('  server min protocol = NT1\n  ntlm auth = ntlmv1-permitted' if legacy
+                else '  server min protocol = SMB2')
     write('/etc/samba/smb.conf', f"""[global]
   server role = standalone server
   map to guest = never
-  server min protocol = SMB2
+{protocol}
 [{share}]
   path = {path}
   valid users = @fileshare
@@ -111,7 +115,7 @@ def add_files(o):
 """)
     run('smbpasswd', '-s', '-a', user, input=(pw + '\n' + pw + '\n').encode())
     enable('smbd')
-    firewall('files', ['tcp dport 445 accept'])
+    firewall('files', ['tcp dport { 139, 445 } accept' if legacy else 'tcp dport 445 accept'])
 
 
 def add_web(o):
@@ -284,7 +288,8 @@ def add_updates(o):
 
 ROLES = {  # id: (name, services stopped on removal, fields)
     'files': ('File Server', ['smbd'], [('share', 'Share name', 'shared'), ('user', 'User allowed in', '@me'),
-                                        ('password', 'File sharing password', None)]),
+                                        ('password', 'File sharing password', None),
+                                        ('legacy', 'Allow Windows XP and old Macs? (yes/no)', 'no')]),
     'web': ('Web Server', ['nginx'], []),
     'dns': ('DNS Server', ['named'], [('domain', 'Domain', 'home.lan'), ('address', 'This server\'s address', '@ip'),
                                       ('forwarder', 'Forward other lookups to', '1.1.1.1')]),

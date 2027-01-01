@@ -52,6 +52,7 @@ chroot "$R" env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-r
 
 cp -r --no-preserve=ownership overlay/. "$R/"
 chmod 755 "$R/etc/nftables.conf"
+chmod 755 "$R/usr/local/sbin/hardix-gui" "$R/usr/local/bin/hardix-manual"
 sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="Hardix Server 10X (based on Ubuntu 26.04 LTS)"/' "$R/usr/lib/os-release"
 
 # Ubuntu's Xfce looks here for its default wallpaper (the loader goes by content, not extension)

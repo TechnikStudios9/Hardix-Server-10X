@@ -1,0 +1,68 @@
+Hardix Server manual
+
+## Start here
+Hardix shares files with Windows and Mac computers on your network.
+
+1. Open Server Manager and add File Server (the server needs internet for this).
+2. Enter a share name, your Hardix user name and a file sharing password.
+3. Find the server's address: open a terminal and type   hostname -I
+4. Connect from the other computer, using the chapter for its system.
+
+In these steps, ADDRESS means that number (for example 192.168.1.20) and SHARE means the share name (normally shared).
+File sharing is not available on a server that is a Domain Controller set up by Hardix.
+
+## Windows XP and old Macs
+Windows XP and Mac OS X 10.1 to about 10.6 may need the old SMB1 protocol.
+When adding File Server, answer yes to "Allow Windows XP and old Macs?".
+If File Server is already installed, remove it and add it again; your files are kept.
+
+WARNING: SMB1 is weak and has been used to spread ransomware. Only turn it on inside your own network,
+never let the internet reach this server, and turn it off when the old computers are gone.
+
+## Windows 10 and 11
+1. Open File Explorer.
+2. Type   \\\\ADDRESS\\SHARE   in the address bar and press Enter.
+3. Enter your Hardix user name and file sharing password.
+
+To keep it as a drive: right-click This PC, choose Map network drive, pick a letter,
+enter \\\\ADDRESS\\SHARE and tick Reconnect at sign-in.
+
+## Windows 8 and 8.1
+1. Press Windows key + R.
+2. Type   \\\\ADDRESS\\SHARE   and press Enter.
+3. Enter your user name and file sharing password.
+To keep it: open This PC, choose Map network drive on the Computer tab.
+
+## Windows 7 and Vista
+1. Click Start, type   \\\\ADDRESS\\SHARE   in the search box and press Enter.
+2. Enter your user name and file sharing password.
+To keep it: open Computer and choose Map network drive.
+
+## Windows XP
+First turn on old computer support (see "Windows XP and old Macs").
+1. Click Start, then Run.
+2. Type   \\\\ADDRESS\\SHARE   and click OK.
+3. Enter your user name and file sharing password.
+To keep it: open My Computer, then Tools, Map Network Drive.
+
+## macOS and Mac OS X 10.1 or later
+1. In the Finder, choose Go, then Connect to Server (Command + K).
+2. Type   smb://ADDRESS/SHARE
+3. Click Connect and enter your user name and file sharing password.
+Old versions may need old computer support turned on.
+
+## Mac OS X 10.0 (early 2001)
+Mac OS X 10.0 has no built-in Windows-style (SMB) file sharing, so it cannot connect to this share.
+Upgrade that Mac to 10.1 or later.
+
+## If it does not connect
+- Is File Server shown as Installed in Server Manager?
+- Are both computers on the same network? A virtual machine usually needs a Bridged network adapter.
+- Test from the other computer:   ping ADDRESS
+- Use the file sharing password, which can differ from your login password.
+- On Windows, if it offers a different user, type   ADDRESS\\yourname   as the user name.
+
+## Turning the desktop off and on
+The desktop can be detached so the server starts to a text login and uses less memory.
+Detach: press Detach Desktop in Server Manager, or type   sudo hardix-gui off   then restart.
+Attach again: at the text login, sign in and type   sudo hardix-gui on

@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Hardix Manual
+Icon=help-browser
+Exec=hardix-manual --first-boot
+Terminal=false

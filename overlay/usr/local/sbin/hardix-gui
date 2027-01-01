@@ -1,0 +1,14 @@
+#!/bin/sh
+# Detach or reattach the desktop. Without it the server starts to a text login and uses less memory.
+#   hardix-gui off [--now] | on | status
+[ "$1" = status ] && { systemctl get-default; exit; }
+[ "$(id -u)" = 0 ] || { echo "Run with sudo." >&2; exit 1; }
+case "$1" in
+  off) systemctl set-default multi-user.target
+       echo "Desktop detached. After a restart the server shows a text login. To undo: sudo hardix-gui on"
+       [ "$2" != --now ] || systemctl stop lightdm ;;
+  on)  systemctl set-default graphical.target
+       systemctl start lightdm
+       echo "Desktop attached." ;;
+  *)   echo "Usage: hardix-gui off [--now] | on | status" >&2; exit 2 ;;
+esac

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Hardix Manual
+Icon=help-browser
+Exec=hardix-manual
+Terminal=false
+Categories=System;

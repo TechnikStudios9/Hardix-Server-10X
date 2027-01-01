@@ -59,7 +59,22 @@ class Manager(Gtk.Window):
         self.log = Gtk.TextView(editable=False, monospace=True)
         scroll.add(self.log)
         box.pack_start(scroll, True, True, 0)
+        bar = Gtk.Box(spacing=8)
+        for label, handler in (('Open _Manual', lambda *_: subprocess.Popen(['hardix-manual'])),
+                               ('_Detach Desktop', self.detach)):
+            b = Gtk.Button(label=label, use_underline=True)
+            b.connect('clicked', handler)
+            bar.pack_start(b, False, False, 0)
+        box.pack_start(bar, False, False, 0)
         self.refresh()
+
+    def detach(self, _button):
+        secret = ask(self, 'Detach desktop: takes effect after a restart', [('pw', 'Your login password', None)])
+        if secret is None:
+            return
+        r = subprocess.run(['sudo', '-k', '-S', '-p', '', '/usr/local/sbin/hardix-gui', 'off'],
+                           input=secret['pw'] + '\n', capture_output=True, text=True)
+        self.status.set_text(r.stdout.strip() if r.returncode == 0 else 'That did not work. Check your password.')
 
     def refresh(self):
         for child in self.grid.get_children():

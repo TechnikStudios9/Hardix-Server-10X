@@ -1,0 +1,36 @@
+#!/usr/bin/python3
+"""The Hardix manual window. With --first-boot it only opens the first time a user logs in."""
+import os, sys
+
+if '--first-boot' in sys.argv:
+    mark = os.path.expanduser('~/.config/hardix-manual-shown')
+    if os.path.exists(mark):
+        sys.exit()
+    os.makedirs(os.path.dirname(mark), exist_ok=True)
+    open(mark, 'w').close()
+
+import gi
+gi.require_version('Gtk', '3.0')
+from gi.repository import Gtk
+
+with open('/usr/local/share/hardix/manual.txt') as f:
+    chapters = [c.split('\\n', 1) for c in f.read().split('\\n## ')[1:]]
+
+win = Gtk.Window(title='Hardix Server Manual')
+win.set_default_size(900, 600)
+win.connect('destroy', Gtk.main_quit)
+box = Gtk.Box()
+win.add(box)
+pages = Gtk.Stack()
+side = Gtk.StackSidebar(stack=pages)
+for i, (title, body) in enumerate(chapters):
+    view = Gtk.TextView(editable=False, cursor_visible=False, wrap_mode=Gtk.WrapMode.WORD_CHAR,
+                        left_margin=20, right_margin=20, top_margin=16, bottom_margin=16)
+    view.get_buffer().set_text(title + '\\n\\n' + body.strip())
+    scroll = Gtk.ScrolledWindow(expand=True)
+    scroll.add(view)
+    pages.add_titled(scroll, str(i), title)
+box.pack_start(side, False, False, 0)
+box.pack_start(pages, True, True, 0)
+win.show_all()
+Gtk.main()
