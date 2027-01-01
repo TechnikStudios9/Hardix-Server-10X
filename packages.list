@@ -9,6 +9,11 @@ openssh-server
 sudo
 nftables
 unattended-upgrades
+# protection
+apparmor
+fail2ban
+python3-systemd
+auditd
 ca-certificates
 curl
 less

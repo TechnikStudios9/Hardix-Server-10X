@@ -65,7 +65,7 @@ chroot "$R" dpkg-divert --rename --divert /usr/share/applications/xfce4-web-brow
 chroot "$R" systemctl enable lightdm
 chroot "$R" systemctl set-default graphical.target
 
-chroot "$R" systemctl enable hardix-setup ssh nftables systemd-networkd systemd-resolved systemd-timesyncd
+chroot "$R" systemctl enable apparmor auditd fail2ban hardix-setup ssh nftables systemd-networkd systemd-resolved systemd-timesyncd
 ln -sf ../run/systemd/resolve/stub-resolv.conf "$R/etc/resolv.conf"
 
 # host keys and machine-id must be unique per install, so make them on first boot

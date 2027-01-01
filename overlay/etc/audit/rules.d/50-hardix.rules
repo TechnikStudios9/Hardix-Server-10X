@@ -1,0 +1,9 @@
+# Record changes to accounts, admin rights and remote access settings.
+-w /etc/passwd -p wa -k accounts
+-w /etc/shadow -p wa -k accounts
+-w /etc/group -p wa -k accounts
+-w /etc/sudoers -p wa -k admin
+-w /etc/sudoers.d/ -p wa -k admin
+-w /etc/ssh/ -p wa -k ssh
+-w /etc/nftables.conf -p wa -k firewall
+-w /etc/nftables.d/ -p wa -k firewall

@@ -1,0 +1,11 @@
+# Block an address for a while after repeated failed SSH logins.
+[DEFAULT]
+backend = systemd
+banaction = nftables-multiport
+banaction_allports = nftables-allports
+bantime = 15m
+findtime = 10m
+maxretry = 5
+
+[sshd]
+enabled = true

@@ -84,6 +84,8 @@ Not provided: Group Policy editing on the server, Exchange, SharePoint, failover
 
 ## Limits
 - English only. Secure Boot and legacy BIOS are not supported.
+- Protection: firewall (incoming blocked except SSH and ping), key-only SSH with no root login, automatic security
+  updates, AppArmor, fail2ban (blocks repeated failed SSH logins), an audit log and hardened kernel settings.
 - The English ISO has no Wi-Fi, Bluetooth, sound, TV tuner or webcam drivers. Networking is wired (or a virtual wired adapter).
 - The downloaded ISO uses the Ubuntu `virtual` kernel, meant for virtual machines.
 - Tested in QEMU only.
